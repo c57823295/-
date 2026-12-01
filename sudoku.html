@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>數獨</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#1d2733;--sub:#6b7785;--line:#c5cdd8;--thick:#1d2733;--peer:#e4e9f1;--sel:#c9d5fb;--same:#d8e0fa;--acc:#3f5bd8;--accink:#fff;--bad:#d64550;--badbg:#fbe1e3;--mine:#3f5bd8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171e;--panel:#1a212b;--ink:#e6ebf2;--sub:#8b97a6;--line:#38424f;--thick:#9aa7b8;--peer:#222b37;--sel:#33477f;--same:#2b3a63;--acc:#7e95f5;--accink:#10151c;--bad:#ff7a84;--badbg:#4a2227;--mine:#8da2f7}}
+:root[data-theme="dark"]{--bg:#12171e;--panel:#1a212b;--ink:#e6ebf2;--sub:#8b97a6;--line:#38424f;--thick:#9aa7b8;--peer:#222b37;--sel:#33477f;--same:#2b3a63;--acc:#7e95f5;--accink:#10151c;--bad:#ff7a84;--badbg:#4a2227;--mine:#8da2f7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;min-height:100vh}
+main{width:min(100%,460px);padding:14px 12px 24px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:1.5rem;margin:0;letter-spacing:.08em}
+#time{font-variant-numeric:tabular-nums;color:var(--sub);font-size:1.05rem}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--sub);font:inherit;padding:8px 0;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--accink)}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1;border:2px solid var(--thick);background:var(--panel);border-radius:6px;overflow:hidden}
+.c{position:relative;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);color:var(--mine);font:inherit;font-size:clamp(18px,6.4vw,30px);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:0}
+.c.g{color:var(--ink);font-weight:700}
+.c:nth-child(9n){border-right:0}
+.c:nth-child(n+73){border-bottom:0}
+.c:nth-child(3n):not(:nth-child(9n)){border-right:2px solid var(--thick)}
+.c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--thick)}
+.c.p{background:var(--peer)}
+.c.s2{background:var(--same)}
+.c.sel{background:var(--sel)}
+.c.bad{background:var(--badbg);color:var(--bad)}
+.c:focus-visible{outline:3px solid var(--acc);outline-offset:-3px;z-index:1}
+.n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(8px,2.6vw,12px);color:var(--sub);font-weight:400}
+.n i{font-style:normal;display:flex;align-items:center;justify-content:center}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 10px}
+.tools button,.pad button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 0;cursor:pointer}
+.tools button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+.pad button{font-size:1.4rem;padding:10px 0 6px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.pad small{font-size:.65rem;color:var(--sub);margin-top:2px}
+.pad button:disabled{opacity:.3;cursor:default}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#win{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px}
+#win.show{display:flex}
+#win div{background:var(--panel);border-radius:14px;padding:26px 24px;text-align:center;max-width:320px;width:100%}
+#win h2{margin:0 0 8px}
+#win p{color:var(--sub);margin:0 0 18px}
+#win button{font:inherit;background:var(--acc);color:var(--accink);border:0;border-radius:10px;padding:11px 26px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<header><h1>數獨</h1><span id="time">00:00</span></header>
+<div class="seg" id="diff">
+<button data-d="easy">簡單</button><button data-d="medium" class="on">普通</button><button data-d="hard">困難</button>
+</div>
+<div id="grid" role="grid" aria-label="數獨盤面"></div>
+<div class="tools">
+<button id="undo">復原</button><button id="erase">清除</button><button id="note">筆記</button><button id="hint">提示</button>
+</div>
+<div class="pad" id="pad"></div>
+<div class="tools" style="grid-template-columns:1fr"><button id="new">新遊戲</button></div>
+</main>
+<div id="win"><div><h2>完成了！</h2><p id="wmsg"></p><button id="again">再玩一局</button></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const CL={easy:40,medium:32,hard:26};
+let sol,giv,val,notes,sel=-1,noteMode=false,hist=[],sec=0,tm,diff='medium',done=false,hints=0;
+const row=i=>(i/9)|0,col=i=>i%9,box=i=>((row(i)/3)|0)*3+((col(i)/3)|0);
+const peer=(a,b)=>a!==b&&(row(a)===row(b)||col(a)===col(b)||box(a)===box(b));
+function cands(g,i){let u=0;for(let j=0;j<81;j++)if(g[j]&&(j===i?false:peer(i,j)))u|=1<<g[j];return ~u&0x3fe}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function pick(g){let b=-1,bc=0,bn=10;for(let i=0;i<81;i++)if(!g[i]){const c=cands(g,i);let n=0;for(let d=1;d<10;d++)n+=c>>d&1;if(n<bn){bn=n;b=i;bc=c;if(n<2)break}}return [b,bc,bn]}
+function fill(g){const [b,c,n]=pick(g);if(b<0)return true;if(!n)return false;
+for(const d of shuffle([1,2,3,4,5,6,7,8,9]))if(c>>d&1){g[b]=d;if(fill(g))return true;g[b]=0}return false}
+function count(g,lim){const [b,c,n]=pick(g);if(b<0)return 1;if(!n)return 0;let k=0;
+for(let d=1;d<10;d++)if(c>>d&1){g[b]=d;k+=count(g,lim-k);g[b]=0;if(k>=lim)break}return k}
+function gen(){const s=Array(81).fill(0);fill(s);const p=s.slice();let left=81;
+for(const i of shuffle([...Array(81).keys()])){if(left<=CL[diff])break;const v=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=v;else left--}
+return [s,p]}
+function start(){const [s,p]=gen();sol=s;giv=p.map(v=>v>0);val=p.slice();notes=Array.from({length:81},()=>new Set());
+sel=-1;hist=[];sec=0;done=false;hints=0;$('#win').classList.remove('show');clearInterval(tm);
+tm=setInterval(()=>{sec++;$('#time').textContent=fmt(sec)},1000);$('#time').textContent='00:00';draw()}
+function fmt(s){return String((s/60)|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function bad(i){return val[i]&&val.some((v,j)=>v===val[i]&&peer(i,j))}
+function draw(){
+let h='';const sv=sel>=0?val[sel]:0;
+for(let i=0;i<81;i++){
+let k='c';if(giv[i])k+=' g';
+if(sel>=0){if(i===sel)k+=' sel';else if(sv&&val[i]===sv)k+=' s2';else if(peer(sel,i))k+=' p'}
+if(bad(i))k+=' bad';
+let inner='';
+if(val[i])inner=val[i];
+else if(notes[i].size){inner='<span class="n">'+[1,2,3,4,5,6,7,8,9].map(d=>'<i>'+(notes[i].has(d)?d:'')+'</i>').join('')+'</span>'}
+h+=`<button class="${k}" data-i="${i}" aria-label="第${row(i)+1}列第${col(i)+1}行">${inner}</button>`}
+$('#grid').innerHTML=h;
+const cnt=Array(10).fill(0);val.forEach(v=>cnt[v]++);
+$('#pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" ${cnt[d]>=9?'disabled':''}>${d}<small>${Math.max(0,9-cnt[d])}</small></button>`).join('');
+$('#note').classList.toggle('on',noteMode);
+if(!done&&val.every((v,i)=>v===sol[i])){done=true;clearInterval(tm);
+$('#wmsg').textContent='用時 '+fmt(sec)+'，使用提示 '+hints+' 次';$('#win').classList.add('show')}}
+function snap(i){hist.push([i,val[i],[...notes[i]]])}
+function put(d){if(sel<0||giv[sel]||done)return;const i=sel;
+if(noteMode){if(val[i])return;snap(i);notes[i].has(d)?notes[i].delete(d):notes[i].add(d)}
+else{snap(i);if(val[i]===d)val[i]=0;else{val[i]=d;notes[i].clear();for(let j=0;j<81;j++)if(peer(i,j))notes[j].delete(d)}}
+draw()}
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.c');if(b){sel=+b.dataset.i;draw()}});
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)put(+b.dataset.d)});
+$('#erase').onclick=()=>{if(sel<0||giv[sel]||done)return;snap(sel);val[sel]=0;notes[sel].clear();draw()};
+$('#undo').onclick=()=>{const h=hist.pop();if(!h||done)return;val[h[0]]=h[1];notes[h[0]]=new Set(h[2]);sel=h[0];draw()};
+$('#note').onclick=()=>{noteMode=!noteMode;draw()};
+$('#hint').onclick=()=>{if(done)return;let i=sel;
+if(i<0||giv[i]||val[i]===sol[i]){const c=[...Array(81).keys()].filter(j=>!giv[j]&&val[j]!==sol[j]);if(!c.length)return;i=c[Math.random()*c.length|0]}
+snap(i);val[i]=sol[i];notes[i].clear();sel=i;hints++;draw()};
+$('#new').onclick=start;$('#again').onclick=start;
+$('#diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diff=b.dataset.d;
+document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b));start()});
+document.addEventListener('keydown',e=>{
+if(e.key>='1'&&e.key<='9')put(+e.key);
+else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')$('#erase').click();
+else if(e.key==='n'||e.key==='N')$('#note').click();
+else if(e.key.startsWith('Arrow')&&sel>=0){const m={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
+const n=sel+m;if(n>=0&&n<81&&!(m===1&&col(sel)===8)&&!(m===-1&&col(sel)===0)){sel=n;draw();document.querySelector(`.c[data-i="${n}"]`).focus();e.preventDefault()}}});
+start();
+</script>
+</body>
+</html>
